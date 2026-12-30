@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Only this folder's own files may load, and nothing may be sent anywhere. "file:" keeps it working when opened from disk. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SpacePigs! 3D</title>
+<meta name="theme-color" content="#07050f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SpacePigs">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <div id="stage">
+    <canvas id="screen" aria-label="SpacePigs, a side-scrolling platform game"></canvas>
+    <div id="labels"></div>
+    <div id="hud" hidden>
+      <span id="hearts"></span>
+      <span id="towel" hidden><svg viewBox="0 0 24 24" role="img" aria-label="Towel: absorbs one hit"><path fill="#35c4b4" d="M5 3h14v15.500c0 1.400-1.100 2.500-2.500 2.500h-9C6.100 21 5 19.900 5 18.500z"/><path fill="#fff3dc" d="M5 6h14v2.400H5zM5 15h14v2.400H5z"/></svg></span>
+      <span class="count"><i class="dot"></i><b id="truffles"></b></span>
+      <span id="stars"></span>
+      <span id="clock"></span>
+    </div>
+    <div id="comm" hidden><img alt=""><div><b></b><p></p></div></div>
+    <div id="crawl" hidden></div>
+    <div id="intro" hidden><small></small><strong></strong></div>
+    <section id="panel" hidden></section>
+    <p id="loading">Loading...</p>
+  </div>
+  <div id="touch">
+    <div><button data-key="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M16 5v14L6 12z"/></svg></button><button data-key="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M8 5v14l10-7z"/></svg></button></div>
+    <div><button data-key="down" aria-label="Drop down"><svg viewBox="0 0 24 24"><path d="M5 8h14l-7 10z"/></svg></button><button data-key="jump" id="go">Jump</button></div>
+  </div>
+  <div id="tools">
+    <button data-do="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+    <button data-do="sound" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/><path class="on" d="M15 8.500a5 5 0 0 1 0 7M17.500 6a8.500 8.500 0 0 1 0 12"/><path class="off" d="M15.500 9.500l5 5M20.500 9.500l-5 5"/></svg></button>
+    <button data-do="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path class="on" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  </div>
+  <p id="turn">Turn your phone sideways for a bigger picture</p>
+</main>
+<script src="map.js"></script>
+<script src="levels.js"></script>
+<script src="world.js"></script>
+<script src="music.js"></script>
+<script src="audio.js"></script>
+<script src="gl.js"></script>
+<script src="models.js"></script>
+<script src="cast.js"></script>
+<script src="logos.js"></script>
+<script src="fixtures.js"></script>
+<script src="guests.js"></script>
+<script src="banter.js"></script>
+<script src="scenery.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "SpacePigs 3D",
+  "short_name": "SpacePigs",
+  "start_url": "index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07050f",
+  "theme_color": "#07050f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
