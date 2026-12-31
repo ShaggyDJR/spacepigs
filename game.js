@@ -209,7 +209,7 @@ let fingers = false;
 const useFingers = () => { fingers = true; for (const h of LEVELS[0].hints) h[2] = { 'Arrows or A D to run': 'Arrows to run', 'Space to jump. Again in the air for jets': 'Jump. Again in the air for jets' }[h[2]] || h[2]; $('game').classList.add('fingers'); };
 if (matchMedia('(hover: none) and (pointer: coarse)').matches) useFingers();
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !fingers) useFingers(); }, true);
-addEventListener('pointerup', () => { if (booted) Sound.start(); }, true);
+for (const t of ['pointerup', 'touchend', 'click', 'keyup']) addEventListener(t, () => { if (booted) Sound.start(); }, true);
 addEventListener('contextmenu', e => { if (fingers) e.preventDefault(); });
 async function toggleFull() {
   if (document.fullscreenElement) return document.exitFullscreen();
@@ -529,7 +529,7 @@ let overlay = () => {
   put('crawl', mode === 'crawl', v => { $('crawl').hidden = !v; $('crawl').innerHTML = v ? CRAWL : ''; });
   if (!level && labels.length) clearLabels();
   let html = '', low = false; put('warp', mode === 'warp', v => $('panel').classList.toggle('warp', v));
-  if (paused) html = '<h1>Paused</h1><p>The universe will wait. It has a book.</p>' + (fingers ? '<div class="do"><button data-do="resume">Resume</button><button data-do="restart">Restart deck</button><button data-do="quit">Quit</button></div>' : '<p class="go">Enter resume &nbsp; R restart &nbsp; Q quit &nbsp; M sound</p>');
+  if (paused) html = '<h1>Paused</h1><p>' + (Sound.running ? 'The universe will wait. It has a book.' : 'This browser is blocking the sound. Check its autoplay setting for this site.') + '</p>' + (fingers ? '<div class="do"><button data-do="resume">Resume</button><button data-do="restart">Restart deck</button><button data-do="quit">Quit</button></div>' : '<p class="go">Enter resume &nbsp; R restart &nbsp; Q quit &nbsp; M sound</p>');
   else if (mode === 'title') {
     const best = store.best[LEVELS[menuLevel].song]; low = true;
     html = `<h1>&lsaquo; ${LEVELS[menuLevel].episode}: ${LEVELS[menuLevel].name} &rsaquo;</h1><p class="go">Starring <b>${me.name}</b>. ${me.about}</p><p>${best ? `Best ${time(best.time)}, ${best.stars} of 3 vindaloos. ` : ''}${fingers ? 'Left, right: episode &nbsp; Down: star' : 'Up/Down change star &nbsp; Left/Right episode &nbsp; Enter start'}</p>`;

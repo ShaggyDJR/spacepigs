@@ -1,17 +1,24 @@
 // Sound: everything is synthesised, no samples.
 const Sound = (() => {
 'use strict';
-let ac = null, master, music, player, noiseBuf, muted = false, song = null, wait = 0;
+let ac = null, master, music, player, noiseBuf, muted = false, song = null, wait = 0, born = 0, ticking = 0, early = null;
 
-function start() {                                       // must be called from a key press or click
-  if (ac) { ac.resume(); return; }
-  ac = new AudioContext();
+// Call this from every key press, tap and click. A finger only counts once it lifts, and audio made before then can stay silent on phones.
+function start() {
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  if (ac) {
+    if (ac.state === 'running') return;
+    if (performance.now() - born < 1500) { ac.resume(); return; }
+    ac.close().catch(() => {});                          // stuck: build it again
+  }
+  ac = new AudioContext(); born = performance.now(); ac.resume();
   master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination);
   music = ac.createGain(); music.gain.value = MUSIC; music.connect(master); player = new Music.Player(ac, music);
   noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  player.play(song, wait); setInterval(() => player.tick(), 60);
+  player.play(song, wait); ticking = ticking || setInterval(() => player.tick(), 60);
+  if (early && born - early[1] < 1000) play(early[0]); early = null;
 }
 function envelope(node, out, t, dur, vol) {
   const g = ac.createGain();
@@ -67,7 +74,9 @@ const effects = {
   menu: () => tone
 (440, 660, 0.09, 0.12),
 };
-function play(name) { if (ac && !muted && effects[name]) effects[name](); }
+function play(name) {
+  if (!ac) { early = [name, performance.now()]; return; }       // asked for as a finger lands; start() plays it as the finger lifts
+  if (!muted && effects[name]) effects[name](); }
 
 // The tunes are in music.js.
 const MUSIC = 0.8;
@@ -75,9 +84,10 @@ function duck(seconds) { const g = music.gain, t = ac.currentTime; g.cancelSched
 // Everyone aboard talks in burbles, each at their own pitch.
 function babble(pitch, letters) { if (ac && !muted) for (let i = 0; i < Math.min(14, letters / 4); i++) { const f = pitch * (0.85 + Math.random() * 0.4); tone(f, f * (0.8 + Math.random() * 0.4), 0.07, 0.05, 'triangle', i * 0.075); } }
 return {
-  start, play, babble, sleep(on) { if (ac) on ? ac.suspend() : ac.resume(); },
+  start, play, babble, sleep(on) { if (ac) { on ? ac.suspend() : ac.resume(); born = performance.now(); } },
   setSong(name, delay = 0) { song = name; wait = delay; if (player) player.play(name, delay); },
   toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.5; return muted; },
   get muted() { return muted; },
+  get running() { return !!ac && ac.state === 'running'; },
 };
 })();
