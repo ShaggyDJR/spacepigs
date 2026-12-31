@@ -9,19 +9,28 @@ const tune = s => { let at = 0; return s.split(' ').map(w => { const [n, d] = w.
 const notes = s => s.split(' ').map(midi);
 
 // ---- The band ------------------------------------------------------------------------------------
+// The echo of the room is by far the most work, so every tune shares one, and phones get a shorter one.
+const rooms = new WeakMap(), small = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+function roomFor(ac, out) {
+  let r = rooms.get(ac); if (r) return r;
+  const n = Math.floor(ac.sampleRate * (small ? 1.2 : 2.4)), ir = ac.createBuffer(2, n, ac.sampleRate), wet = ac.createConvolver(), warm = ac.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 3200;
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** (small ? 2 : 3.2); } wet.buffer = ir; warm.connect(wet); wet.connect(out);
+  const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  rooms.set(ac, r = { echo: warm, noise }); return r;
+}
 class Band {
-  constructor(ac, out, room = 0.25) {
-    this.ac = ac; this.out = ac.createGain(); this.out.connect(out);
-    const n = Math.floor(ac.sampleRate * 2.4), ir = ac.createBuffer(2, n, ac.sampleRate), wet = ac.createConvolver(), warm = ac.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 3200;
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2; } wet.buffer = ir;
-    this.send = ac.createGain(); this.send.gain.value = room; this.send.connect(warm); warm.connect(wet); wet.connect(this.out);
-    this.noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  constructor(ac, out, room = 0.25, vol = 1) {
+    const r = roomFor(ac, out); this.ac = ac; this.ringing = []; this.noise = r.noise;
+    this.out = ac.createGain(); this.out.gain.value = vol; this.out.connect(out);
+    this.send = ac.createGain(); this.send.gain.value = room * vol; this.send.connect(r.echo);
   }
   // A gain that swells over a, holds until d and fades over r. pan: -1 left to 1 right.
   env(t, a, d, r, v, pan = 0, wet = 1) {
     const g = this.ac.createGain(), p = this.ac.createStereoPanner(); p.pan.value = pan; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + Math.max(a, d)); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(a, d) + r);
-    g.connect(p); p.connect(this.out); if (wet) { const s = this.ac.createGain(); s.gain.value = wet; p.connect(s); s.connect(this.send); } return g;
+    const parts = [t + Math.max(a, d) + r + 0.1, g, p]; this.ringing.push(parts);
+    g.connect(p); p.connect(this.out); if (wet) { const s = this.ac.createGain(); s.gain.value = wet; p.connect(s); s.connect(this.send); parts.push(s); } return g;
   }
+  sweep(now) { this.ringing = this.ringing.filter(([end, ...parts]) => end > now || parts.forEach(n => n.disconnect())); }   // finished notes still cost work until unplugged
   pluck(t, a, d, v, pan, wet) { const g = this.env(t, a, a, d, v, pan, wet); return g; }
   osc(type, f, t, end, to, cents = 0) { const o = this.ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = cents; o.connect(to); o.start(t); o.stop(end); return o; }
   low(f, to, q = 0.6) { const b = this.ac.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; }
@@ -52,7 +61,7 @@ class Band {
   ride(t, v = 1) { this.hiss(t, 0.3, 'highpass', 8200, 0.04 * v, -0.35); }
   rim(t, v = 1) { const g = this.pluck(t, 0.001, 0.05, 0.12 * v, -0.3, 0.7); this.osc('triangle', 1650, t, t + 0.08, g); }
   timp(n, t, v = 1) { const g = this.pluck(t, 0.004, 0.8, 0.34 * v, 0, 1), o = this.osc('sine', freq(n) * 1.06, t, t + 0.9, g); o.frequency.exponentialRampToValueAtTime(freq(n), t + 0.08); this.hiss(t, 0.05, 'lowpass', 500, 0.2 * v); }
-  stop(t) { this.out.gain.setTargetAtTime(0, t, 0.22); setTimeout(() => this.out.disconnect(), 3500); }
+  stop(t) { for (const g of [this.out, this.send]) { g.gain.setTargetAtTime(0, t, 0.22); setTimeout(() => g.disconnect(), 1500); } }
 }
 
 // ---- The tunes -----------------------------------------------------------------------------------
@@ -178,14 +187,14 @@ class Player {
   constructor(ac, out) { this.ac = ac; this.out = out; this.band = null; this.name = null; }
   play(name, wait = 0) {
     if (name === this.name) return; this.name = name; if (this.band) { this.band.stop(this.ac.currentTime); this.band = null; } if (!name) return;
-    this.song = TUNES[name]; this.band = new Band(this.ac, this.out, this.song.room); this.band.out.gain.value = this.song.vol; this.n = 0; this.next = this.ac.currentTime + 0.3 + wait;
+    this.song = TUNES[name]; this.band = new Band(this.ac, this.out, this.song.room, this.song.vol); this.n = 0; this.next = this.ac.currentTime + 0.3 + wait;
   }
   tick() {                                               // a bar at a time, just before it is needed
     if (!this.band) return; const { bpm, beats } = this.song, b = 60 / bpm, now = this.ac.currentTime; if (this.next < now) this.next = now + 0.06;
-    if (this.next < now + 0.35) { this.song.bar(this.band, this.n++, this.next, b); this.next += beats * b; }
+    if (this.next < now + 0.35) { this.band.sweep(now); this.song.bar(this.band, this.n++, this.next, b); this.next += beats * b; }
   }
 }
 // For checking loudness without a loudspeaker.
-async function render(name, seconds) { const oc = new OfflineAudioContext(2, 44100 * seconds, 44100), s = TUNES[name], band = new Band(oc, oc.destination, s.room), b = 60 / s.bpm; band.out.gain.value = s.vol; for (let n = 0, t = 0.05; t < seconds; n++, t += s.beats * b) s.bar(band, n, t, b); return oc.startRendering(); }
+async function render(name, seconds) { const oc = new OfflineAudioContext(2, 44100 * seconds, 44100), s = TUNES[name], band = new Band(oc, oc.destination, s.room, s.vol), b = 60 / s.bpm; for (let n = 0, t = 0.05; t < seconds; n++, t += s.beats * b) s.bar(band, n, t, b); return oc.startRendering(); }
 return { Player, TUNES, render, tune, midi };
 })();

@@ -11,7 +11,7 @@ function start() {
     if (performance.now() - born < 1500) { ac.resume(); return; }
     ac.close().catch(() => {});                          // stuck: build it again
   }
-  ac = new AudioContext(); born = performance.now(); ac.resume();
+  ac = new AudioContext({ latencyHint: matchMedia('(hover: none) and (pointer: coarse)').matches ? 0.08 : 'interactive' }); born   // phones crackle without a longer run-up = performance.now(); ac.resume();
   master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination);
   music = ac.createGain(); music.gain.value = MUSIC; music.connect(master); player = new Music.Player(ac, music);
   noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
